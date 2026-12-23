@@ -49,7 +49,7 @@
     avisar.f = deshacer; aviso.classList.add('ver');
     avisar.t = setTimeout(() => aviso.classList.remove('ver'), deshacer ? 6000 : 3500);
   }
-  Estado.alFallar = () => avisar('No se pudo guardar en este navegador. Exporta un respaldo desde Más.');
+  Estado.alFallar = () => avisar('No se pudo guardar en este navegador. Guarda un respaldo desde Más.');
   const guardar = () => Estado.guardar();
 
   function preguntar(titulo, texto, ok = 'Confirmar') {
@@ -198,7 +198,7 @@
     const h = hoy(), t = Estado.totales(Estado.delDia(h)), meta = Estado.metaDe(h).kcal, m = macrosDe(h);
     return `<header class="banda heroe"><div class="ancho"><h1>${mayus(larga(h))}</h1><div class="hgrid"><div>${arco(t.kcal, meta)}</div><div class="macros">${bmacro('Proteína', t.p, m.p)}${bmacro('Carbohidratos', t.c, m.c)}${bmacro('Grasa', t.g, m.g)}</div></div>
       <button class="b1 claro" data-a="agregar" data-c="${comidaPorHora()}">${I(IC.mas1)} Registrar comida</button></div></header>
-      <div class="ancho cuerpo">${tarjetaRevision(true)}${pesajeHoy()}${tarjetaSesionHoy()}${semana()}</div>`;
+      <div class="ancho cuerpo">${tarjetaRevision(true)}${pesajeHoy()}${tarjetaSesionHoy()}${tarjetaRespaldo()}${semana()}</div>`;
   }
   const pesajeHoy = () => (D().pesos[hoy()] ? '' : `<section><h2>Peso de hoy</h2><form class="enlinea" data-f="peso"><input name="fecha" type="hidden" value="${hoy()}">${campo('peso-hoy', 'Peso en kilos (opcional)', '', DEC, 'kg')}<button class="b2">Guardar</button></form></section>`);
   function semanaEntreno() {
@@ -425,7 +425,7 @@
       ${m.length > 1 ? `<section><h2>Historial de metas</h2><table><thead><tr><th>Desde</th><th>Meta</th><th>Motivo</th></tr></thead><tbody>${[...m].reverse().slice(0, 12).map(x => `<tr><td>${Graficos.corta(x.desde)}</td><td>${ent(x.kcal)}</td><td>${esc(x.motivo)}</td></tr>`).join('')}</tbody></table></section>` : ''}
       <section><h2>Alimentos y comidas frecuentes</h2><p>${D().alimentos.length} alimentos y ${D().frecuentes.length} comidas frecuentes. Los valores precargados son aproximados: ajústalos con la etiqueta de lo que compras.</p><button class="b2" data-a="base">Ver y editar</button></section>
       <section><h2>Exportar historial (CSV)</h2><p>Se abre en Excel o Google Sheets.</p><div class="fila"><button class="b2" data-a="csv" data-t="dias">Resumen por día</button><button class="b2" data-a="csv" data-t="comidas">Comidas</button><button class="b2" data-a="csv" data-t="entrenos">Entrenamientos</button></div></section>
-      <section><h2>Respaldo (JSON)</h2><p>Tus datos están sólo en este navegador. Si borras los datos del sitio, se pierden. ${D().respaldo ? `Último respaldo: ${relativa(D().respaldo).toLowerCase()}.` : 'Aún no has hecho un respaldo.'}</p><div class="fila"><button class="b1" data-a="respaldar">Exportar respaldo</button><button class="b2" data-a="importar">Importar respaldo</button></div></section>
+      <section><h2>Respaldo</h2><p>Tus datos están sólo en este equipo. Si borras los datos del sitio, se pierden. En iPhone, guarda la copia en Archivos → iCloud Drive; para recuperarla, impórtala desde ahí. ${D().respaldo ? `Último respaldo: ${relativa(D().respaldo).toLowerCase()}.` : 'Aún no has hecho un respaldo.'}</p><div class="fila"><button class="b1" data-a="respaldar">Guardar respaldo</button><button class="b2" data-a="importar">Importar respaldo</button></div></section>
       <section><h2>Sobre esta app</h2><p>Es una herramienta de estimación y no reemplaza la indicación de un médico o nutricionista.</p><button class="enlace" data-a="borrar-todo">Borrar todos mis datos</button></section></div>`;
   }
   function pintarBase() {
@@ -451,6 +451,25 @@
   function descargar(nombre, texto, tipo) {
     const a = document.createElement('a'), u = URL.createObjectURL(new Blob([texto], { type: tipo }));
     a.href = u; a.download = nombre; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 10000);
+  }
+  /** En el celular abre el menú de compartir (iPhone: Guardar en Archivos → iCloud Drive); si no se puede, descarga el archivo. */
+  async function respaldar() {
+    const nombre = `pulso-respaldo-${hoy()}.json`, texto = JSON.stringify({ ...D(), respaldo: hoy() }, null, 1);
+    const archivo = new File([texto], nombre, { type: 'application/json' });
+    let compartido = false;
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [archivo] })) {
+      try { await navigator.share({ files: [archivo] }); compartido = true; }
+      catch (e) { if (e.name === 'AbortError') return avisar('No se guardó el respaldo.'); }
+    }
+    if (!compartido) descargar(nombre, texto, 'application/json');
+    D().respaldo = hoy(); guardar(); pintar(); avisar(compartido ? 'Respaldo listo.' : 'Respaldo descargado.');
+  }
+  /** Recordatorio semanal; cuenta desde el último respaldo o desde el primer registro. */
+  function tarjetaRespaldo() {
+    const d = D(), fechas = [...d.registros.map(r => r.fecha), ...Object.keys(d.pesos), ...Object.keys(d.sesiones)].sort();
+    const desde = d.respaldo || fechas[0];
+    if (!desde || Calc.dif(desde, hoy()) < 7) return '';
+    return `<section><h2>Respaldo semanal</h2><p>${d.respaldo ? `El último fue: ${relativa(d.respaldo).toLowerCase()}.` : 'Aún no tienes una copia de tus datos.'} En iPhone, elige «Guardar en Archivos» y luego iCloud Drive.</p><button class="b2" data-a="respaldar">Guardar respaldo</button></section>`;
   }
   function importar() {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.json,application/json';
@@ -531,8 +550,8 @@
     parar() { clearInterval(reloj); descanso.hidden = true; },
     'meta-manual'() { const l = limitesMeta(); ui.h = { t: 'meta' }; abrirHoja(`${cab('Fijar meta a mano')}<form data-f="meta" class="hform">${campo('mm', 'Calorías por día', l.met.kcal, INT, 'kcal')}<p id="mm-msg" class="nota" role="status"></p><p class="nota">Rango permitido para ti: ${ent(l.min)} a ${ent(l.max)} kcal.</p><button class="b1 full" id="mm-ok">Guardar meta</button></form>`); mensajeMeta(); },
     csv(b) { descargar(`pulso-${b.dataset.t}-${hoy()}.csv`, Estado.CSV[b.dataset.t](), 'text/csv;charset=utf-8'); },
-    respaldar() { D().respaldo = hoy(); guardar(); descargar(`pulso-respaldo-${hoy()}.json`, JSON.stringify(D(), null, 1), 'application/json'); pintar(); },
-    async 'borrar-todo'() { if (!await preguntar('Borrar todos los datos', 'Se borran perfil, comidas, pesos y entrenamientos de este navegador. No se puede deshacer. Exporta un respaldo antes si quieres conservarlos.', 'Borrar todo')) return; Estado.reiniciar(); ui.vista = 'hoy'; abrirAsistente('inicio'); }
+    respaldar,
+    async 'borrar-todo'() { if (!await preguntar('Borrar todos los datos', 'Se borran perfil, comidas, pesos y entrenamientos de este navegador. No se puede deshacer. Guarda un respaldo antes si quieres conservarlos.', 'Borrar todo')) return; Estado.reiniciar(); ui.vista = 'hoy'; abrirAsistente('inicio'); }
   };
   document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && A[b.dataset.a]) A[b.dataset.a](b); });
 
