@@ -82,6 +82,20 @@ prueba('estado: importación dañada no rompe; CSV seguro; ida y vuelta', () => 
   Estado.reemplazar(s); assert(Estado.CSV.comidas().includes("'=1+1")); assert(Estado.CSV.dias().includes('2026-02-20'));
   assert.deepEqual(Estado.normalizar(JSON.parse(JSON.stringify(s))), s);
 });
+prueba('guardado compacto: lee el formato antiguo, conserva todo y cabe por años', () => {
+  const h = '2026-12-01', ex = Object.keys(Rutinas.porId).slice(0, 6), registros = [], pesos = {}, sesiones = {}, N = 3650;
+  for (let i = 0; i < N; i++) {
+    const f = Calc.sumar(h, -i);
+    for (let k = 0; k < 12; k++) { const a = ALIMENTOS_BASE[(i * 7 + k * 13) % ALIMENTOS_BASE.length]; registros.push({ ...a, id: Estado.nuevoId(), aid: k % 4 ? a.id : null, cant: 1 + k / 4, fecha: f, comida: Estado.COMIDAS[k % 5][0] }); }
+    pesos[f] = 80.5;
+    if (i % 2) sesiones[f] = { tipo: i % 4 === 1 ? 'fuerza' : 'cardio', nombre: 'A', completa: true, minutos: 45, ejercicios: i % 4 === 1 ? ex.map(id => ({ id, alt: ex[0], descanso: 90, rango: [8, 12], series: [{ kg: 20, reps: 10, ok: true }, { kg: null, reps: null, ok: false }] })) : [] };
+  }
+  const s = Estado.normalizar({ version: 1, registros, pesos, sesiones, sueno: { [h]: 'bien' }, excluidos: [ex[1]] });
+  localStorage.d[Estado.CLAVE] = JSON.stringify(s); Estado.cargar(); assert.deepEqual(Estado.d, s);
+  Estado.guardar(); const t = localStorage.d[Estado.CLAVE]; assert(t !== JSON.stringify(s)); Estado.cargar(); assert.deepEqual(Estado.d, s);
+  assert(t.length < 0.35 * JSON.stringify(s).length, `${t.length}`);
+  localStorage.d[Estado.CLAVE] = '{"formato":2,"registros":{}}'; Estado.cargar(); assert.equal(localStorage.d[Estado.CLAVE + '-danado'], '{"formato":2,"registros":{}}');
+});
 prueba('regla: ningún texto presenta el ejercicio como compensación', () => {
   const fs = require('fs'), t = ['app', 'rutinas', 'calculos', 'datos'].map(f => fs.readFileSync(__dirname + `/../js/${f}.js`, 'utf8')).join('');
   assert(!/quem(ar|a|as)\b|compens/i.test(t));

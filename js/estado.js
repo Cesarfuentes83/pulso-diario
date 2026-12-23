@@ -68,10 +68,37 @@ const Estado = (() => {
     return s;
   }
 
+  // ---- Formato compacto en el navegador (el respaldo JSON no cambia): cada alimento se guarda una sola vez
+  // y los registros lo citan por número. Así caben muchos más años en el espacio disponible. ----
+  const CAMPOS = ['nombre', 'porcion', 'kcal', 'p', 'c', 'g', 'cat', 'aid'], CLAVES = COMIDAS.map(c => c[0]);
+  function empacar(d) {
+    const fichas = [], num = new Map(), tramos = [];
+    for (const r of d.registros) {
+      const f = CAMPOS.map(k => r[k] ?? null), k = JSON.stringify(f);
+      if (!num.has(k)) { num.set(k, fichas.length); fichas.push(f); }
+      let t = tramos[tramos.length - 1];
+      if (!t || t[0] !== r.fecha) tramos.push(t = [r.fecha, []]);
+      t[1].push([r.id, num.get(k), r.cant, CLAVES.indexOf(r.comida)]);
+    }
+    const sesiones = Object.fromEntries(Object.entries(d.sesiones).map(([f, s]) => [f, {
+      ...s, ejercicios: (s.ejercicios || []).map(e => [e.id, e.alt, e.descanso, e.rango, e.series.map(z => [z.kg, z.reps, z.ok ? 1 : 0])])
+    }]));
+    return { ...d, formato: 2, registros: { fichas, tramos }, sesiones };
+  }
+  function desempacar(g) {
+    if (!g || g.formato !== 2) return g;
+    const { formato, ...d } = g, { fichas, tramos } = g.registros;
+    d.registros = tramos.flatMap(([fecha, filas]) => filas.map(([id, n, cant, c]) => ({ ...Object.fromEntries(CAMPOS.map((k, i) => [k, fichas[n][i]])), id, cant, fecha, comida: CLAVES[c] })));
+    d.sesiones = Object.fromEntries(Object.entries(g.sesiones).map(([f, s]) => [f, {
+      ...s, ejercicios: s.ejercicios.map(([id, alt, descanso, rango, series]) => ({ id, alt, descanso, rango, series: series.map(([kg, reps, ok]) => ({ kg, reps, ok: !!ok })) }))
+    }]));
+    return d;
+  }
+
   let datos = inicial(), alFallar = () => {};
   function cargar() {
     let crudo = null;
-    try { crudo = localStorage.getItem(CLAVE); datos = crudo ? normalizar(JSON.parse(crudo)) : inicial(); }
+    try { crudo = localStorage.getItem(CLAVE); datos = crudo ? normalizar(desempacar(JSON.parse(crudo))) : inicial(); }
     catch (e) {
       datos = inicial();
       // Si los datos no se pueden leer, se guarda una copia antes de seguir
@@ -80,7 +107,7 @@ const Estado = (() => {
     return datos;
   }
   function guardar() {
-    try { localStorage.setItem(CLAVE, JSON.stringify(datos)); return true; }
+    try { localStorage.setItem(CLAVE, JSON.stringify(empacar(datos))); return true; }
     catch (e) { alFallar(e); return false; }
   }
 
