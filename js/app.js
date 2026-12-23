@@ -32,7 +32,7 @@
   const ACT = { sedentario: ['Sedentario', 'Sentado casi todo el día'], ligero: ['Ligero', 'Caminas algo o estás de pie a ratos'], moderado: ['Moderado', 'En movimiento buena parte del día'], alto: ['Alto', 'Trabajo físico'] };
   const OBJ = { bajar: 'Bajar grasa', mantener: 'Mantener', ganar: 'Ganar masa muscular' };
 
-  const ui = { vista: 'hoy', fecha: hoy(), dia: null, version: null, rango: 90, h: null, asis: null, pesajes: 10 };
+  const ui = { periodo: 'semana', vista: 'hoy', fecha: hoy(), dia: null, version: null, rango: 90, h: null, asis: null, pesajes: 10 };
   let ultimoHoy = hoy();
 
   // ---- Piezas ----
@@ -217,7 +217,23 @@
       <div><b>${t ? dec(t.valor) + ' kg' : '–'}</b><span>${t && a ? `tendencia de peso, ${sig(t.valor - a.valor)} kg en 7 días` : 'tendencia de peso'}</span></div></div>
       <div class="cols" role="img" aria-label="${dias.map((f, i) => `${relativa(f)}: ${k[i] ? ent(k[i]) + ' kcal' : 'sin registro'}`).join('; ')}"><div class="cmeta" style="bottom:calc(24px + (100% - 48px) * ${meta / tope})"><span>Meta ${ent(meta)}</span></div>
       ${dias.map((f, i) => `<div class="col"><em>${k[i] ? ent(k[i]) : ''}</em><div style="height:${k[i] / tope * 100}%"></div><span>${f === h ? 'Hoy' : DC[Calc.diaSemana(f)]}</span></div>`).join('')}</div>
-      ${bajo ? '<p class="nota">Tu promedio registrado está por debajo de tu metabolismo basal. Si no te faltó anotar, conviene acercarte a tu meta; si te cuesta, coméntalo con un profesional.</p>' : ''}</section>`;
+      ${bajo ? '<p class="nota">Tu promedio registrado está por debajo de tu metabolismo basal. Si no te faltó anotar, conviene acercarte a tu meta; si te cuesta, coméntalo con un profesional.</p>' : ''}<button class="b2" data-a="ir" data-v="seguimiento">Ver por semana y mes</button></section>`;
+  }
+
+  // ---- Seguimiento ----
+  function vSeguimiento() {
+    const mes = ui.periodo === 'mes', l = Estado.periodos(ui.periodo), per = D().perfil;
+    const dia = f => `${+f.slice(8)} ${MES[+f.slice(5, 7) - 1].slice(0, 3)}`;
+    const titulo = p => (mes ? mayus(`${MES[+p.desde.slice(5, 7) - 1]} ${p.desde.slice(0, 4)}`) : p.actual ? 'Esta semana' : `${dia(p.desde)} al ${dia(p.hasta)}`);
+    const fila = (n, v, d) => `<div><dt>${n}</dt><dd>${v}<small>${d}</small></dd></div>`;
+    const ficha = p => `<section><h2>${titulo(p)}</h2><dl class="seg">
+      ${fila('Comida', p.kcal ? `${ent(p.kcal)} kcal al día` : 'Sin registros', p.kcal ? `Meta ${ent(p.meta)}. ${p.anotados} de ${p.dias} días anotados` : '')}
+      ${p.kcal ? fila('Proteína', `${ent(p.p)} g al día`, `Meta ${ent(Calc.macros(p.meta, p.peso || Estado.pesoActual(), per.objetivo).p)} g`) : ''}
+      ${fila('Entrenamiento', p.plan && p.hechas <= p.plan ? `${p.hechas} de ${p.plan} sesiones` : `${p.hechas} ${p.hechas === 1 ? 'sesión' : 'sesiones'}`, p.hechas > p.plan && p.plan ? `Tenías ${p.plan} en el plan` : '')}
+      ${fila('Peso', p.peso ? `${dec(p.peso)} kg` : 'Sin pesajes', p.cambio == null ? '' : `${sig(p.cambio, 1)} kg respecto ${mes ? 'del mes' : 'de la semana'} anterior`)}</dl></section>`;
+    return `<header class="banda"><div class="ancho"><h1>Seguimiento</h1><p>Cómo va tu comida, tu entrenamiento y tu peso. Los promedios usan sólo los días anotados y no cuentan hoy, que aún no termina.</p>
+      </div></header><div class="ancho cuerpo"><div class="chips">${[['semana', 'Por semana'], ['mes', 'Por mes']].map(([v, t]) => `<label class="chip"><input type="radio" name="periodo" value="${v}" ${ui.periodo === v ? 'checked' : ''}><span>${t}</span></label>`).join('')}</div>
+      ${l.map(ficha).join('')}<section><p class="nota">Las sesiones planificadas se cuentan con tus días de entrenamiento actuales. Para ver el detalle completo, exporta el historial desde Más.</p></section></div>`;
   }
 
   // ---- Comidas ----
@@ -424,6 +440,7 @@
         <div class="fila"><button class="b2" data-a="meta-manual">Fijar meta a mano</button><button class="b2" data-a="editar-cuerpo">Editar datos y objetivo</button></div></section>
       ${m.length > 1 ? `<section><h2>Historial de metas</h2><table><thead><tr><th>Desde</th><th>Meta</th><th>Motivo</th></tr></thead><tbody>${[...m].reverse().slice(0, 12).map(x => `<tr><td>${Graficos.corta(x.desde)}</td><td>${ent(x.kcal)}</td><td>${esc(x.motivo)}</td></tr>`).join('')}</tbody></table></section>` : ''}
       <section><h2>Alimentos y comidas frecuentes</h2><p>${D().alimentos.length} alimentos y ${D().frecuentes.length} comidas frecuentes. Los valores precargados son aproximados: ajústalos con la etiqueta de lo que compras.</p><button class="b2" data-a="base">Ver y editar</button></section>
+      <section><h2>Seguimiento</h2><p>Comida, entrenamiento y peso por semana o por mes.</p><button class="b2" data-a="ir" data-v="seguimiento">Ver seguimiento</button></section>
       <section><h2>Exportar historial (CSV)</h2><p>Se abre en Excel o Google Sheets.</p><div class="fila"><button class="b2" data-a="csv" data-t="dias">Resumen por día</button><button class="b2" data-a="csv" data-t="comidas">Comidas</button><button class="b2" data-a="csv" data-t="entrenos">Entrenamientos</button></div></section>
       <section><h2>Respaldo</h2><p>Tus datos están sólo en este equipo. Si borras los datos del sitio, se pierden. En iPhone, guarda la copia en Archivos → iCloud Drive; para recuperarla, impórtala desde ahí. ${D().respaldo ? `Último respaldo: ${relativa(D().respaldo).toLowerCase()}.` : 'Aún no has hecho un respaldo.'}</p><div class="fila"><button class="b1" data-a="respaldar">Guardar respaldo</button><button class="b2" data-a="importar">Importar respaldo</button></div></section>
       <section><h2>Sobre esta app</h2><p>Es una herramienta de estimación y no reemplaza la indicación de un médico o nutricionista.</p><button class="enlace" data-a="borrar-todo">Borrar todos mis datos</button></section></div>`;
@@ -484,12 +501,12 @@
   }
 
   // ---- Navegación y pintado ----
-  const VISTAS = { hoy: ['Hoy', vHoy], comidas: ['Comidas', vComidas], peso: ['Peso', vPeso], entreno: ['Entreno', vEntreno], mas: ['Más', vMas] };
+  const VISTAS = { hoy: ['Hoy', vHoy], comidas: ['Comidas', vComidas], peso: ['Peso', vPeso], entreno: ['Entreno', vEntreno], mas: ['Más', vMas], seguimiento: ['Seguimiento', vSeguimiento] };
   function pintar() {
     if (!D().perfil && !ui.asis) return abrirAsistente('inicio');
     if (ui.asis) { nav.hidden = true; vista.innerHTML = vAsistente(); return; }
     nav.hidden = false;
-    nav.innerHTML = Object.entries(VISTAS).map(([k, [t]]) => `<button data-a="ir" data-v="${k}" ${k === ui.vista ? 'aria-current="page"' : ''}>${I(IC[k], 24)}<span>${t}</span></button>`).join('');
+    nav.innerHTML = Object.entries(VISTAS).filter(([k]) => IC[k]).map(([k, [t]]) => `<button data-a="ir" data-v="${k}" ${k === ui.vista ? 'aria-current="page"' : ''}>${I(IC[k], 24)}<span>${t}</span></button>`).join('');
     vista.innerHTML = VISTAS[ui.vista][1](); dibujar();
   }
   function ir(v) { ui.vista = v; if (location.hash.slice(1) !== v) history.pushState(null, '', '#' + v); if (v === 'comidas') ui.fecha = hoy(); if (v === 'entreno') { ui.dia = null; ui.editarSes = null; } pintar(); scrollTo(0, 0); }
@@ -601,6 +618,7 @@
     else if (t.name === 'zonas') ui.asis.b.zonas = $$('[name=zonas]:checked:not(:disabled)').map(x => x.value);
     else if (t.name === 'comida' && ui.h) { ui.h.c = t.value; pintarResultados(); }
     else if (t.name === 'rango') { ui.rango = +t.value; dibujar(); }
+    else if (t.name === 'periodo') { ui.periodo = t.value; pintar(); }
     else if (t.name === 'sueno') { D().sueno[hoy()] = t.value; ui.version = null; guardar(); pintar(); }
     else if (t.name === 'version') { ui.version = t.value; pintar(); }
   });

@@ -121,3 +121,4 @@ dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:100%;max-w
 #descanso{position:fixed;inset:auto 0 calc(65px + env(safe-area-inset-bottom,0px));background:var(--pulpa);color:#17211a;display:flex;align-items:center;justify-content:center;gap:16px;min-height:52px;z-index:4}#descanso b{font-size:24px}#descanso button{font-weight:700;min-height:44px;text-decoration:underline}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 body:has(#descanso:not([hidden])) #aviso{bottom:calc(128px + env(safe-area-inset-bottom,0px))}
+.seg{display:grid}.seg div{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--lin)}.seg div:last-child{border:0}.seg dt{color:var(--sua)}.seg dd{text-align:right;font-weight:600}.seg small{display:block;font-size:14px;font-weight:400;color:var(--sua)}

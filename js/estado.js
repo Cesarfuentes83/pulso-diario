@@ -121,6 +121,35 @@ const Estado = (() => {
   const perfil = () => ({ ...datos.perfil, edad: edad() });
   const pesoActual = () => Calc.tendencia(datos.pesos) || datos.plan.ancla.peso;
 
+  /**
+   * Seguimiento por semana (lunes a domingo) o por mes, del más reciente al más antiguo.
+   * El día de hoy no entra en los promedios ni en lo planificado hasta que termina. Lo planificado usa los días de entrenamiento actuales.
+   */
+  function periodos(tipo, max = 12) {
+    const h = Calc.hoy(), porDia = {}, inicio = datos.plan.metas[0].desde;
+    datos.registros.forEach(r => (porDia[r.fecha] ||= []).push(r));
+    const primera = [inicio, ...Object.keys(porDia), ...Object.keys(datos.pesos), ...Object.keys(datos.sesiones)].sort()[0];
+    const ini = f => (tipo === 'mes' ? f.slice(0, 8) + '01' : Calc.lunes(f)), res = [];
+    for (let desde = ini(h), hasta = h; res.length < max && hasta >= primera; hasta = Calc.sumar(desde, -1), desde = ini(hasta)) {
+      const p = { desde, hasta: tipo === 'mes' ? hasta : Calc.sumar(desde, 6), actual: hasta === h, dias: 0, anotados: 0, kcal: null, p: null, meta: null, hechas: 0, plan: 0, peso: null, cambio: null };
+      let k = 0, pr = 0, me = 0, ultimo = null;
+      for (let f = desde; f <= hasta; f = Calc.sumar(f, 1)) {
+        if (datos.pesos[f]) ultimo = f;
+        const hecha = datos.sesiones[f]?.completa; if (hecha) p.hechas++;
+        if (f >= inicio && datos.perfil.dias.includes(Calc.diaSemana(f)) && (f < h || hecha)) p.plan++;
+        if (f === h || f < primera) continue;
+        p.dias++;
+        const t = porDia[f] && totales(porDia[f]);
+        if (t && t.kcal > 0) { p.anotados++; k += t.kcal; pr += t.p; me += metaDe(f).kcal; }
+      }
+      if (p.anotados) { p.kcal = k / p.anotados; p.p = pr / p.anotados; p.meta = me / p.anotados; }
+      if (ultimo) p.peso = Calc.media7(datos.pesos, ultimo).valor;
+      res.push(p);
+    }
+    res.forEach((p, i) => { const a = res[i + 1]; if (p.peso && a?.peso) p.cambio = p.peso - a.peso; });
+    return res;
+  }
+
   // ---- CSV: separador «;» y coma decimal, como lo espera Excel en Chile ----
   const celda = v => {
     if (typeof v === 'number') return String(Math.round(v * 100) / 100).replace('.', ',');
@@ -152,7 +181,7 @@ const Estado = (() => {
   };
 
   return {
-    CLAVE, COMIDAS, NOMBRE, nuevoId, cargar, guardar, normalizar, totales, delDia, consumo, metaDe, perfil, pesoActual, CSV,
+    CLAVE, COMIDAS, NOMBRE, nuevoId, cargar, guardar, normalizar, totales, delDia, consumo, metaDe, perfil, pesoActual, periodos, CSV,
     get d() { return datos; }, reemplazar(n) { datos = normalizar(n); return guardar(); }, reiniciar() { datos = inicial(); return guardar(); },
     set alFallar(f) { alFallar = f; }
   };

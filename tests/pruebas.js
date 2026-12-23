@@ -96,6 +96,20 @@ prueba('guardado compacto: lee el formato antiguo, conserva todo y cabe por año
   assert(t.length < 0.35 * JSON.stringify(s).length, `${t.length}`);
   localStorage.d[Estado.CLAVE] = '{"formato":2,"registros":{}}'; Estado.cargar(); assert.equal(localStorage.d[Estado.CLAVE + '-danado'], '{"formato":2,"registros":{}}');
 });
+prueba('seguimiento: semanas y meses, sin contar hoy ni los días sin anotar', () => {
+  const real = Calc.hoy, h = '2026-12-23'; Calc.hoy = () => h;   // miércoles
+  try {
+    const R = (fecha, kcal) => ({ ...ALIMENTOS_BASE[0], id: fecha, aid: null, kcal, p: 100, cant: 1, comida: 'almuerzo', fecha });
+    const ses = { tipo: 'cardio', nombre: 'A', completa: true, ejercicios: [] };
+    Estado.reemplazar({ perfil: { ...P, dias: [0, 2, 4] }, plan: { ancla: { fecha: '2026-12-07', peso: 80 }, metas: [{ desde: '2026-12-07', kcal: 2000, tdee: 2300 }, { desde: '2026-12-16', kcal: 1900, tdee: 2300 }] },
+      registros: [R('2026-12-14', 2000), R('2026-12-16', 1800), R('2026-12-21', 1500), R(h, 300)], pesos: { '2026-12-10': 80, '2026-12-20': 79 }, sesiones: { '2026-12-14': ses, '2026-12-16': { ...ses, completa: false }, '2026-12-21': ses } });
+    const [a, b, c, ...x] = Estado.periodos('semana'); assert.equal(x.length, 0);
+    assert.deepEqual([a.desde, a.dias, a.anotados, a.kcal, a.hechas, a.plan, a.peso], ['2026-12-21', 2, 1, 1500, 1, 1, null]);
+    assert.deepEqual([b.desde, b.hasta, b.dias, b.anotados, b.kcal, b.meta, b.hechas, b.plan, b.peso, b.cambio], ['2026-12-14', '2026-12-20', 7, 2, 1900, 1950, 1, 3, 79, -1]);
+    assert.deepEqual([c.anotados, c.kcal, c.hechas, c.plan, c.peso], [0, null, 0, 3, 80]);
+    const m = Estado.periodos('mes'); assert.equal(m.length, 1); assert.deepEqual([m[0].desde, m[0].dias, m[0].anotados, m[0].hechas, m[0].plan], ['2026-12-01', 16, 3, 2, 7]);
+  } finally { Calc.hoy = real; }
+});
 prueba('regla: ningún texto presenta el ejercicio como compensación', () => {
   const fs = require('fs'), t = ['app', 'rutinas', 'calculos', 'datos'].map(f => fs.readFileSync(__dirname + `/../js/${f}.js`, 'utf8')).join('');
   assert(!/quem(ar|a|as)\b|compens/i.test(t));
