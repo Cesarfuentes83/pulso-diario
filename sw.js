@@ -1,0 +1,12 @@
+/* Red primero, copia local si no hay conexión. Los datos del usuario nunca pasan por aquí. */
+const CACHE = 'pulso-v1';
+const ARCHIVOS = ['./', 'index.html', 'css/estilos.css', 'js/datos.js', 'js/calculos.js', 'js/rutinas.js', 'js/estado.js', 'js/graficos.js', 'js/app.js', 'icono.svg', 'icono.png', 'manifest.webmanifest'];
+self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting())));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => x.startsWith('pulso-') && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith(fetch(e.request).then(r => {
+    if (r.ok) { const copia = r.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copia))); }
+    return r;
+  }).catch(() => caches.match(e.request).then(r => r || Response.error())));
+});
