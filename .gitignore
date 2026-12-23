@@ -1,0 +1,7 @@
+# Datos personales exportados desde la app: nunca subir
+*.csv
+*respaldo*.json
+
+# Configuración local
+.claude/
+.DS_Store
